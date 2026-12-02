@@ -201,7 +201,7 @@ ariadns repl
 
 ---
 
-## 三、AI Agent 接入說明（FastMCP Server）
+## 三、AI Agent 接入說明（FastMCP Server 與 Agent Skills）
 
 Ariadns 內建標準 stdio MCP 伺服器，可供支援 MCP 的 AI Agent 直接調用。
 
@@ -234,6 +234,29 @@ Ariadns 內建標準 stdio MCP 伺服器，可供支援 MCP 的 AI Agent 直接�
 | **`osint_sync_lists`** | `force: bool = False` | 同步 MISP 停車網域與共享基礎設施排除清單。 |
 | **`osint_expand`** | `parent_domain: str`<br>`l2_domain: str` | 對指定的二級關聯網域進行深度展開並合併回主案件。 |
 | **`osint_report`** | `domain: str`<br>`output_dir: str = "./reports"` | 匯出完整 JSON、SVG、PNG 與 Markdown 報告並回傳檔案路徑。 |
+
+### 3. 內建 Agent 技能：`frontend-source-audit`
+
+本專案已內建網頁前端原始碼審計與關聯站點探測技能，供 AI Agent 或研究人員針對目標 URL 擷取前端程式碼並分析異常與潛在基礎設施關聯：
+- **技能定義檔**：`skills/frontend-source-audit/SKILL.md`
+- **掃描腳本**：`skills/frontend-source-audit/scripts/audit_frontend.py`
+
+#### 核心能力
+1. **網頁原始碼與安全標頭擷取**：抓取目標 HTML、HTTP 安全標頭（`Content-Security-Policy`、`X-Frame-Options`、`X-Content-Type-Options`、`Strict-Transport-Security`、`Access-Control-Allow-Origin`）、內嵌 `<script>` 與外部 JS Bundle（含 `config.js`、`/assets/envs.js`、Next.js/Webpack/Turbopack chunks）。
+2. **關聯站點與隱藏基礎設施反查（Pivots）**：萃取硬編碼 URL、內部／管理端點（`admin.*`、`api.*`、`/graphql`）、Shadow RPC、S3/GCS 儲存貯體、EVM 合約位址、憑證金鑰與 `sourceMappingURL`，並對新發現網域／子網域執行 DNS `A` 紀錄與 ASN/WHOIS 解析以識別關聯站點（`DomainL2`）。
+3. **用戶端異常與安全弱點分析**：檢出偽造用戶端數據迴圈（`setInterval` / `requestAnimationFrame`）、高風險 Web3 盲簽呼叫（`eth_sign`）、DOM 注入點（`dangerouslySetInnerHTML`、`.innerHTML=`、`eval(`、`document.write(`）與缺乏 CSP 限制之第三方腳本。
+4. **審計報告產出**：將標頭檢查、腳本清冊、驗證後的異常／關聯證據與防禦修復建議寫入 `reports/<sanitized_domain>_source_audit.md`。
+
+#### 使用方式
+- **AI Agent 調用**：將 `skills/frontend-source-audit/SKILL.md` 載入支援 Agent Skills 的平台，指示 Agent 對目標 URL 執行前端原始碼審計與關聯站點分析。
+- **直接執行掃描腳本**：
+  ```bash
+  python skills/frontend-source-audit/scripts/audit_frontend.py https://example.com
+  # 支援同時掃描多個目標：
+  python skills/frontend-source-audit/scripts/audit_frontend.py https://site1.example https://site2.example
+  ```
+
+> **防禦性範圍提示**：本技能僅供防禦性靜態檢查與基礎設施關聯分析，不產生攻擊載荷（Exploit Payloads）。
 
 ---
 
@@ -382,7 +405,9 @@ Generated in `./reports/<domain>/` (or `./reports/`):
 
 ---
 
-## 6. FastMCP Server Configuration
+## 6. FastMCP Server & Agent Skills
+
+### 6.1 FastMCP Configuration
 
 Add to your MCP client configuration:
 ```json
@@ -398,6 +423,25 @@ Add to your MCP client configuration:
 ```
 
 Available tools: `osint_scan`, `osint_inspect`, `osint_run_step`, `osint_trace`, `osint_recommend_next`, `osint_render_graph`, `osint_read_evidence_graph`, `osint_verify_case`, `osint_sync_lists`, `osint_expand`, `osint_report`.
+
+### 6.2 Built-in Agent Skills (`frontend-source-audit`)
+
+Ariadns includes a built-in skill for auditing live frontend source code, analyzing client-side anomalies, and pivoting to related infrastructure:
+- **Skill definition**: `skills/frontend-source-audit/SKILL.md`
+- **Scanner script**: `skills/frontend-source-audit/scripts/audit_frontend.py`
+
+#### Capabilities
+1. **Headers, HTML & Script Bundle Collection**: Fetches target HTML, HTTP security headers (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Strict-Transport-Security`, `Access-Control-Allow-Origin`), inline `<script>` blocks, and external JS bundles (`config.js`, `/assets/envs.js`, Next.js/Webpack/Turbopack chunks).
+2. **Hardcoded Infrastructure & Related-Site Pivots**: Extracts hardcoded URLs, internal/admin endpoints (`admin.*`, `api.*`, `/graphql`), shadow RPCs, S3/GCS buckets, EVM contract addresses, exposed secrets, and `sourceMappingURL`s, resolving newly discovered domains/subdomains via DNS `A` lookup and ASN/WHOIS.
+3. **Client-Side Anomaly & Security Weakness Analysis**: Flags fake client-side telemetry loops (`setInterval` / `requestAnimationFrame`), high-risk Web3 blind-signing (`eth_sign`), DOM injection sinks (`dangerouslySetInnerHTML`, `.innerHTML=`, `eval(`, `document.write(`), and unguarded third-party scripts lacking CSP restrictions.
+4. **Structured Audit Report**: Writes header tables, bundle inventory, verified anomaly/pivot evidence, and defensive remediation recommendations to `reports/<sanitized_domain>_source_audit.md`.
+
+#### Direct CLI Usage
+```bash
+python skills/frontend-source-audit/scripts/audit_frontend.py https://example.com [url2 ...]
+```
+
+> **Defensive Scope**: Strictly for defensive static inspection and infrastructure pivot analysis; no exploit payloads are generated.
 
 ---
 

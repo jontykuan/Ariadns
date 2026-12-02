@@ -27,7 +27,10 @@ config.yaml
 .mnb/
 開發需求書.md
 DESIGN.md
+AGENTS.md
+GLOSSARY.md
 
-# Test suite (untracked for production release)
+# Test suite & temporary artifacts (untracked for production release)
 tests/
 scratch/
+tmp_test_*/

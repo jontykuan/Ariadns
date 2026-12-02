@@ -30,8 +30,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e .
-          pip install pytest httpx pillow
 
-      - name: Run Test Suite
+      - name: Run Smoke Checks
         run: |
-          pytest tests/ -v
+          ariadns --help
+          python -c "import ariadns, ariadns.interfaces.cli, ariadns.interfaces.mcp_server, ariadns.interfaces.web_ui; print('imports OK')"
+          python -c "import importlib.util; spec = importlib.util.spec_from_file_location('audit_frontend', 'skills/frontend-source-audit/scripts/audit_frontend.py'); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); assert hasattr(mod, 'scan_text') and hasattr(mod, 'audit_target'); print('skill script OK')"
